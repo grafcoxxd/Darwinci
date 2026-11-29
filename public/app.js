@@ -348,9 +348,9 @@ function handicapRows(constraint, room) {
   if (constraint.mirrorX) effects.push({ icon: "⇄", title: "Gespiegelt" });
   if (constraint.symmetric) effects.push({ icon: '<svg viewBox="0 0 32 20" aria-hidden="true"><path d="M13 3 3 10 13 17Z M19 3 29 10 19 17Z"/><path d="M16 1v18" stroke-dasharray="2 2"/></svg>', title: "Symmetrisch zeichnen", svg: true });
   if (constraint.dotted) effects.push({ icon: "┄", title: "Gepunkteter Freihandstrich" });
-  if (constraint.penWidth) effects.push({ icon: "●", title: "Dicker Pinsel" });
+  if (constraint.penWidth) effects.push({ icon: "⬤", title: "Dicker Pinsel" });
   if (Number.isFinite(constraint.inkLimit)) {
-    effects.push({ icon: "◉", value: `${inkPercent(room.inkRemaining, constraint.inkLimit)}%`, title: "Verbleibender Tintenvorrat", ink: true });
+    effects.push({ icon: "🌢", value: `${inkPercent(room.inkRemaining, constraint.inkLimit)}%`, title: "Verbleibender Tintenvorrat", ink: true });
   }
   if (constraint.hideExisting) effects.push({ icon: '<svg viewBox="0 0 32 20" aria-hidden="true"><path d="M2 10Q16 0 30 10Q16 20 2 10Z"/><path d="M4 16L28 4"/></svg>', title: "Blind", svg: true });
   if (constraint.singleColor) effects.push({ icon: "◐", title: "Eine Farbe" });
