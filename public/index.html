@@ -11,20 +11,20 @@
 </head>
 <body>
   <main id="app">
-    <header class="brand">
-      <span class="brand-mark">✦</span>
-      <div><h1>Dar<em>winci</em></h1><p>Zeichnen. Täuschen. Entlarven.</p></div>
-    </header>
+        <header class="brand">
+          <span class="brand-mark">✦</span>
+          <div><h1>Darw<em>inci</em></h1><p>Darwin, Davinci, checkste? Hehe.</p></div>
+        </header>
     <section id="toast" class="toast hidden" role="status"></section>
     <section id="entry" class="entry panel">
       <div class="hero-copy">
-        <span class="eyebrow">GEHEIME ROLLEN · GROSSE LÜGEN</span>
-        <h2>Kannst du den Pinsel<br><em>von der Täuschung</em> trennen?</h2>
-        <p>Ein gesellschaftliches Zeichen- und Deduktionsspiel. Malt gemeinsam, findet das Wort – und entlarvt die Agenten.</p>
+        <!-- <span class="eyebrow">GEHEIME ROLLEN · GROSSE LÜGEN</span> -->
+        <h2>Schlecht gezeichnet<br>oder <em>gut Sabotiert?</em></h2>
+        <p>Ein gesellschaftliches Zeichen- und Deduktionsspiel.<br>Malt gemeinsam, findet das Wort – und entlarvt die Agenten.</p>
         <ol class="steps">
           <li><b>01</b><span>Erstellt eine Lobby und wählt euren Charakter.</span></li>
           <li><b>02</b><span>Ein Spieler zeichnet, Agenten kennen das Wort.</span></li>
-          <li><b>03</b><span>Eure Lösung und Abstimmung entscheiden die Runde.</span></li>
+          <li><b>03</b><span>Eure Antworten und Abstimmung entscheiden die Runde.</span></li>
         </ol>
       </div>
       <div class="entry-card">
@@ -35,9 +35,13 @@
           <fieldset><legend>Wähle deinen Charakter <span>Nur Optik</span></legend><div id="character-picker" class="character-picker"></div></fieldset>
           <button class="primary" type="submit" id="entry-submit">Lobby erstellen <span>→</span></button>
         </form>
+        <button id="start-test-mode" type="button" class="secondary test-entry">Testmodus</button>
       </div>
     </section>
     <section id="game" class="hidden"></section>
+    <div class="brand" style="margin: 20px;">
+      <p>Character emojis designed by <a href="https://openmoji.org/">OpenMoji</a> – the open-source emoji and icon project (<a href="https://github.com/hfg-gmuend/openmoji/tree/17.0.0">version 17.0.0</a>). License: <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
+    </div>
   </main>
 </body>
 </html>

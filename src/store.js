@@ -1,7 +1,9 @@
 const { Pool } = require("pg");
+const { upgradeRoom } = require("./game");
 
 let pool;
 const memoryRooms = new Map();
+const memoryLocks = new Map();
 
 async function initStore() {
   if (!process.env.DATABASE_URL) {
@@ -69,11 +71,23 @@ async function deleteRoom(code) {
 
 async function withRoom(code, operation) {
   if (!pool) {
-    const room = structuredClone(memoryRooms.get(code) || null);
-    if (!room) throw new Error("Lobby nicht gefunden.");
-    await operation(room);
-    memoryRooms.set(code, structuredClone(room));
-    return room;
+    const previous = memoryLocks.get(code) || Promise.resolve();
+    let release;
+    const lock = new Promise((resolve) => { release = resolve; });
+    memoryLocks.set(code, lock);
+    await previous;
+    try {
+      const room = structuredClone(memoryRooms.get(code) || null);
+      if (!room) throw new Error("Lobby nicht gefunden.");
+      upgradeRoom(room);
+      await operation(room);
+      room.updatedAt = Date.now();
+      memoryRooms.set(code, structuredClone(room));
+      return room;
+    } finally {
+      release();
+      if (memoryLocks.get(code) === lock) memoryLocks.delete(code);
+    }
   }
   const client = await pool.connect();
   try {
@@ -81,6 +95,7 @@ async function withRoom(code, operation) {
     const result = await client.query("SELECT state FROM game_rooms WHERE code = $1 FOR UPDATE", [code]);
     if (!result.rows[0]) throw new Error("Lobby nicht gefunden.");
     const room = result.rows[0].state;
+    upgradeRoom(room);
     await operation(room);
     room.updatedAt = Date.now();
     await client.query(
