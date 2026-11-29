@@ -89,11 +89,10 @@ legend span { color: var(--line); text-transform: uppercase; letter-spacing: .1e
 .lobby-hero { text-align: center; padding: 42px 20px 28px; }
 .lobby-hero h2 { font-size: 32px; margin-bottom: 8px; }
 .lobby-hero p { color: var(--muted); }
-.waiting-seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 25px auto; max-width: 500px; }
-.waiting-seat { aspect-ratio: 1; border: 1px dashed var(--line); border-radius: 14px; display: grid; place-content: center; color: var(--muted); }
-.waiting-seat .avatar { margin: auto auto 8px; width: 52px; height: 52px; font-size: 30px; }
-.waiting-seat b { font-size: 11px; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
-.empty-seat { font-size: 30px; opacity: .35; }
+.waiting-seats { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 12px; margin: 24px auto; max-width: 700px; }
+.waiting-seat { display: flex; flex: 0 1 96px; min-width: 0; flex-direction: column; align-items: center; gap: 6px; color: var(--muted); }
+.waiting-seat .character-icon { width: 80px; height: 80px; max-width: 100%; }
+.waiting-seat b { max-width: 100%; font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; }
 .role-card { background: #111721; border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
 .role-card.saboteur { border-color: #ff6b6770; background: #2b181e; }
 .role-card.good { border-color: #65d49b70; background: #17271f; }
@@ -153,7 +152,6 @@ legend span { color: var(--line); text-transform: uppercase; letter-spacing: .1e
   .entry-card { padding: 18px; }
   .game-header { padding: 15px; gap: 10px; }
   .game-header h2 { font-size: 15px; }
-  .waiting-seats { grid-template-columns: repeat(2, 1fr); }
   .sidebar, .main-stage { padding: 14px; }
   .canvas-wrap, #drawing-canvas { min-height: 320px; }
   .vote-grid, .result-cards { grid-template-columns: 1fr; }
@@ -228,9 +226,6 @@ legend span { color: var(--line); text-transform: uppercase; letter-spacing: .1e
 .invite-code span { font-size: 9px; letter-spacing: .13em; color: var(--muted); }
 .invite-code strong { color: var(--accent); font-size: 28px; letter-spacing: .18em; }
 .invite-code b { font-size: 18px; color: var(--muted); }
-.waiting-seats { grid-template-columns: repeat(4, minmax(80px, 1fr)); max-width: 520px; margin-top: 24px; }
-.waiting-seat { aspect-ratio: auto; min-height: 102px; }
-.waiting-seat b { max-width: 110px; }
 .ready-strip { display: flex; justify-content: center; align-items: center; gap: 9px; color: var(--green); font-size: 12px; font-weight: 700; margin: 18px auto; }
 .ready-strip.warning { color: var(--accent); }
 .start-button { max-width: 360px; margin: 0 auto; min-height: 50px; font-size: 15px; }
@@ -518,7 +513,6 @@ legend span { color: var(--line); text-transform: uppercase; letter-spacing: .1e
   .vote-grid { grid-template-columns: 1fr 1fr; }
   .vote-player { min-height: 68px; padding: 9px; gap: 7px; }
   .vote-player .avatar { width: 38px; height: 38px; font-size: 22px; }
-  .waiting-seats { grid-template-columns: repeat(2, 1fr); }
   .game-active .phase-drawing .game-header { display: grid; grid-template-columns: 1fr; }
   .phase-drawing .game-header .game-brand { display: none; }
   .phase-drawing .main-timer { grid-row: 1; width: 100%; min-width: 0; padding: 6px 12px; }

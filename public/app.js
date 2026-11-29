@@ -305,9 +305,7 @@ function lobbyView(room) {
         <span class="eyebrow">LOBBY IST OFFEN</span><h2>Die Runde versammelt sich</h2>
         <p>Teilt den Code und wartet, bis alle bereit sind.</p>
         <button class="invite-code" data-copy-code title="Lobby-Code kopieren"><span>LOBBY-CODE</span><strong>${room.code}</strong><b>⧉</b></button>
-        <div class="waiting-seats">${room.players.slice(0, 8).map(player => `<div class="waiting-seat"><div class="avatar" style="background:${player.character.color}24">${characterIcon(player.character)}</div><b>${escapeHtml(player.name)}</b></div>`).join("")}
-          ${Array.from({ length: Math.max(0, 4 - room.players.length) }, () => '<div class="waiting-seat"><span class="empty-seat">+</span></div>').join("")}
-        </div>
+        <div class="waiting-seats">${room.players.map(player => `<div class="waiting-seat">${characterIcon(player.character)}<b>${escapeHtml(player.name)}</b></div>`).join("")}</div>
         <div class="ready-strip ${room.settings.saboteurCount > maxSaboteurs ? "warning" : ""}"><span class="status-dot"></span><span>${warnings}</span></div>
         ${isHost ? '<button id="start-game" class="primary start-button">Runde starten <span>→</span></button>' : '<div class="waiting-host">Der Host startet die Runde</div>'}
       </div>
