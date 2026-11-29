@@ -1,24 +1,5 @@
 const crypto = require("node:crypto");
 
-const PACKS = {
-  begriffe: [
-    "Leuchtturm", "Regenbogen", "Zeitmaschine", "Bäckerei", "Dinosaurier",
-    "Riesenrad", "Sonnenfinsternis", "Schlafmütze", "Kaugummi", "Vulkan",
-    "Schatzkarte", "Roboter", "Piratenschiff", "Wolkenkratzer", "Murmelbahn",
-    "Gewitter", "Bibliothek", "Astronaut", "Schneemann", "Zaubertrick"
-  ],
-  filme: [
-    "Harry Potter", "Star Wars", "Jurassic Park", "Titanic", "Shrek",
-    "Kung Fu Panda", "Eiskönigin", "Indiana Jones", "Matrix", "Ghostbusters",
-    "Fluch der Karibik", "Findet Nemo", "Arielle", "Avatar", "Inception"
-  ],
-  spiele: [
-    "Minecraft", "Mario", "Tetris", "Pac-Man", "Pokémon", "Fortnite",
-    "Among Us", "FIFA", "Sonic", "Zelda", "Monopoly", "Cluedo",
-    "Werwolf", "Mensch ärgere dich nicht", "Portal"
-  ]
-};
-
 const CHARACTERS = [
   { id: "fox", icon: "🦊", label: "Fuchs", color: "#ef8354" },
   { id: "frog", icon: "🐸", label: "Frosch", color: "#67c587" },
@@ -34,9 +15,7 @@ const DEFAULT_SETTINGS = {
   saboteurCount: 1,
   drawTime: 60,
   difficulty: "medium",
-  wordPack: "begriffe",
   wordTopic: "",
-  customWords: "",
   eliminationMode: "classic",
   winMode: "score",
   targetScore: 4,
@@ -175,14 +154,7 @@ function sanitizeSettings(input = {}, current = {}) {
   settings.saboteurCount = clampInt(input.saboteurCount, 1, 3, 1);
   settings.drawTime = [30, 45, 60, 90, 120].includes(Number(input.drawTime)) ? Number(input.drawTime) : 60;
   settings.difficulty = ["easy", "medium", "hard"].includes(input.difficulty) ? input.difficulty : "medium";
-  settings.wordPack = [...Object.keys(PACKS), "custom", "mix", "gemini"].includes(input.wordPack) ? input.wordPack : "begriffe";
   settings.wordTopic = String(input.wordTopic ?? current.wordTopic ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
-  settings.customWords = String(input.customWords || "")
-    .split(/[,\n]/)
-    .map((word) => word.trim().slice(0, 40))
-    .filter(Boolean)
-    .slice(0, 100)
-    .join("\n");
   settings.eliminationMode = ["classic", "sitout"].includes(input.eliminationMode) ? input.eliminationMode : "classic";
   settings.winMode = input.winMode === "rounds" ? "rounds" : "score";
   settings.targetScore = clampInt(input.targetScore, 1, 20, current.targetScore ?? 4);
@@ -212,7 +184,7 @@ function newRoom(hostName, character) {
   const hostId = createId();
   const now = Date.now();
   return {
-    version: 6,
+    version: 7,
     code: createRoomCode(),
     hostId,
     phase: "lobby",
@@ -394,24 +366,11 @@ function targetScoreFor(playerCount) {
   return Math.max(4, Math.ceil(Math.max(0, playerCount) / 2) + 2);
 }
 
-function getWords(settings) {
-  if (settings.wordPack === "custom") {
-    return settings.customWords.split("\n").filter(Boolean);
-  }
-  if (settings.wordPack === "mix") {
-    return Object.values(PACKS).flat().concat(settings.customWords.split("\n").filter(Boolean));
-  }
-  return PACKS[settings.wordPack] || PACKS.begriffe;
-}
-
 function startGame(room) {
   if (!room.players.length) throw new Error("Die Lobby ist leer.");
   if (room.hostId !== room.players[0]?.id && !room.players.some((p) => p.id === room.hostId)) {
     room.hostId = room.players[0]?.id || null;
   }
-  const words = getWords(room.settings);
-  if (room.settings.wordPack !== "gemini" && !words.length) throw new Error("Das gewählte Wortpaket enthält keine Wörter.");
-
   room.players.forEach((player) => {
     player.alive = true;
     player.sittingOut = false;
@@ -482,22 +441,14 @@ function startTurn(room) {
     startTurn(room);
     return;
   }
-  let word = null;
-  if (room.settings.wordPack !== "gemini") {
-    const words = getWords(room.settings);
-    const available = words.filter((entry) => !room.game.usedWords.includes(entry));
-    const wordPool = available.length ? available : words;
-    if (!available.length) room.game.usedWords = [];
-    word = wordPool[crypto.randomInt(wordPool.length)];
-  }
   const constraint = randomConstraint(room.settings);
 
   room.game.roundId = createId(14);
   room.game.abilityEffects = [];
-  room.phase = word === null ? "generating" : "drawing";
+  room.phase = "generating";
   room.drawing = [];
   room.game.drawerId = drawer.id;
-  room.game.word = word;
+  room.game.word = null;
   room.game.constraint = structuredClone(constraint);
   room.game.guess = "";
   room.game.correct = null;
@@ -505,9 +456,8 @@ function startTurn(room) {
   room.game.lastCommittedStroke = null;
   room.game.votes = {};
   room.game.voteStartedAt = null;
-  room.game.wordGeneration = word === null ? { requestId: createId(14), error: null } : null;
-  room.game.deadline = word === null ? null : drawingDeadline(room);
-  if (word !== null) room.game.usedWords.push(word);
+  room.game.wordGeneration = { requestId: createId(14), error: null };
+  room.game.deadline = null;
 }
 
 function drawingDeadline(room) {
@@ -1163,6 +1113,12 @@ function upgradeRoom(room) {
     }
     room.version = 6;
   }
+  if (room.version < 7) {
+    delete room.settings.wordPack;
+    delete room.settings.customWords;
+    room.settings.wordTopic ??= "";
+    room.version = 7;
+  }
 }
 
 function publicState(room, viewerId) {
@@ -1270,15 +1226,7 @@ function publicState(room, viewerId) {
       cycleResults: room.game.lastResult.cycleResults || []
     } : null,
     pendingReveal: room.game.pendingReveal,
-    characters: CHARACTERS,
-    wordPacks: [
-      { id: "begriffe", label: "Allgemeine Begriffe" },
-      { id: "filme", label: "Filme" },
-      { id: "spiele", label: "Spiele" },
-      { id: "mix", label: "Alles gemischt" },
-      { id: "gemini", label: "Gemini – neue Begriffe" },
-      { id: "custom", label: "Eigene Wörter" }
-    ]
+    characters: CHARACTERS
   };
 }
 

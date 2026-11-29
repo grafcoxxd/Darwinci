@@ -60,7 +60,7 @@ Die Abstimmung dauert höchstens 60 Sekunden und endet früher, sobald alle akti
 
 Der Blueprint strebt nach erfolgreichem Deployment die URL `https://darwinci.onrender.com` an. Die Tabelle wird beim ersten Serverstart automatisch angelegt. Der Free-Tier-Standby von Render ist unproblematisch, solange Neon die persistenten Lobbydaten enthält. Offene Voice-Chats werden von einem externen Dienst wie Discord verwaltet; die Seite liefert bewusst keine Audioübertragung.
 
-Für KI-Begriffe in der Lobby das Wort-Paket „Gemini – neue Begriffe“ auswählen und optional ein Wunschthema eintragen. Ohne Thema werden verschiedene Themen verwendet. Das Thema und bereits generierte Begriffe werden an Google gesendet; im kostenlosen Gemini-Tarif kann Google diese Daten zur Produktverbesserung verwenden. Bei Fehlern oder ausgeschöpftem Limit kann der Host die Generierung erneut versuchen. Für vorhandene Wortpakete ist kein Gemini-Schlüssel nötig.
+Die Begriffe werden für jeden Zeichenzug von Gemini erzeugt. In der Lobby kann optional ein Wunschthema eingetragen werden; ohne Thema werden verschiedene Themen verwendet. Das Thema und bereits generierte Begriffe werden an Google gesendet; im kostenlosen Gemini-Tarif kann Google diese Daten zur Produktverbesserung verwenden. Bei Fehlern oder ausgeschöpftem Limit kann der Host die Generierung erneut versuchen. Für ein normales Spiel ist ein Gemini-Schlüssel erforderlich; der Zeichen-Testmodus benötigt keinen.
 
 ## Hinweis zu Sicherheitsgrenzen
 

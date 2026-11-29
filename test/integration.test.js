@@ -63,9 +63,9 @@ async function connectPlayer(code, playerId, url = baseUrl) {
 }
 
 test("four clients answer during drawing and complete a voting round", async () => {
-  const child = spawn(process.execPath, ["src/server.js"], {
+  const child = spawn(process.execPath, ["--require", "./test/fixtures/gemini-mock.cjs", "src/server.js"], {
     cwd: process.cwd(),
-    env: { ...process.env, PORT: String(port), NODE_ENV: "test", DATABASE_URL: "" },
+    env: { ...process.env, PORT: String(port), NODE_ENV: "test", DATABASE_URL: "", GEMINI_API_KEY: "test-key" },
     stdio: "inherit"
   });
 
@@ -219,8 +219,8 @@ test("Gemini generation reports errors, retries and starts a persisted multiplay
     const bob = await post(`/api/lobbies/${host.code}/join`, { name: "Bob", character: "frog" }, testUrl);
     const cara = await post(`/api/lobbies/${host.code}/join`, { name: "Cara", character: "cat" }, testUrl);
     for (const identity of [host, bob, cara]) players.push(await connectPlayer(host.code, identity.playerId, testUrl));
-    const settings = { ...players[0].state.settings, wordPack: "gemini", wordTopic: "Fehlerprobe" };
-    const configured = waitForState(players[0].socket, (state) => state.settings.wordPack === "gemini");
+    const settings = { ...players[0].state.settings, wordTopic: "Fehlerprobe" };
+    const configured = waitForState(players[0].socket, (state) => state.settings.wordTopic === "Fehlerprobe");
     players[0].socket.emit("lobby:update-settings", settings);
     await configured;
     const waiting = players.map((player) => waitForState(player.socket, (state) => state.phase === "generating"));

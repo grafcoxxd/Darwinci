@@ -10,6 +10,22 @@ function createReadyRoom() {
   return room;
 }
 
+function completeTestWord(room) {
+  if (room.phase === "generating") {
+    game.completeWordGeneration(room, room.game.wordGeneration.requestId, `Testwort ${room.game.usedWords.length + 1}`);
+  }
+}
+
+function startReadyGame(room) {
+  game.startGame(room);
+  completeTestWord(room);
+}
+
+function startReadyRound(room) {
+  game.startRound(room);
+  completeTestWord(room);
+}
+
 function answerTurn(room, answer) {
   const active = room.players.filter((player) => player.alive && !player.sittingOut);
   const guessers = active.length === 1 ? active : active.filter((player) => player.id !== room.game.drawerId);
@@ -22,11 +38,12 @@ function finishReveal(room) {
   assert.equal(room.phase, "turnReveal");
   room.game.deadline = Date.now() - 1;
   assert.equal(game.advanceTimers(room), true);
+  completeTestWord(room);
 }
 
 test("Gemini waits without a timer, ignores stale results and starts the clock after a word arrives", () => {
   const room = createReadyRoom();
-  room.settings = game.sanitizeSettings({ ...room.settings, wordPack: "gemini", wordTopic: " Videospiele " });
+  room.settings = game.sanitizeSettings({ ...room.settings, wordTopic: " Videospiele " });
   game.startGame(room);
   assert.equal(room.phase, "generating");
   assert.equal(room.game.deadline, null);
@@ -43,7 +60,6 @@ test("Gemini waits without a timer, ignores stale results and starts the clock a
 
 test("Gemini retry and a leaving drawer cannot apply an old word to a later turn", () => {
   const room = createReadyRoom();
-  room.settings = game.sanitizeSettings({ ...room.settings, wordPack: "gemini" });
   game.startGame(room);
   const firstId = room.game.wordGeneration.requestId;
   room.game.wordGeneration.error = "Fehler";
@@ -56,9 +72,47 @@ test("Gemini retry and a leaving drawer cannot apply an old word to a later turn
   assert.equal(game.completeWordGeneration(room, secondId, "Alter Begriff"), false);
 });
 
+test("upgrades old word packs without interrupting an active drawing", () => {
+  const room = createReadyRoom();
+  startReadyGame(room);
+  room.version = 6;
+  room.settings.wordPack = "custom";
+  room.settings.customWords = "Alt";
+  delete room.settings.wordTopic;
+  const { word, roundId, deadline } = room.game;
+  game.upgradeRoom(room);
+  assert.equal(room.version, 7);
+  assert.equal(room.settings.wordTopic, "");
+  assert.equal(room.settings.wordPack, undefined);
+  assert.equal(room.settings.customWords, undefined);
+  assert.equal(room.phase, "drawing");
+  assert.equal(room.game.word, word);
+  assert.equal(room.game.roundId, roundId);
+  assert.equal(room.game.deadline, deadline);
+  answerTurn(room, "falsch");
+  room.game.deadline = Date.now() - 1;
+  game.advanceTimers(room);
+  assert.equal(room.phase, "generating");
+  assert.equal(room.game.word, null);
+});
+
+test("keeps a pending Gemini request and its topic when upgrading a saved room", () => {
+  const room = createReadyRoom();
+  room.settings.wordTopic = "Videospiele";
+  game.startGame(room);
+  room.version = 6;
+  room.settings.wordPack = "gemini";
+  const requestId = room.game.wordGeneration.requestId;
+  game.upgradeRoom(room);
+  assert.equal(room.settings.wordTopic, "Videospiele");
+  assert.equal(room.phase, "generating");
+  assert.equal(room.game.wordGeneration.requestId, requestId);
+  assert.equal(game.completeWordGeneration(room, requestId, "Spielkonsole"), true);
+});
+
 test("hides secret role and target word from ordinary good players", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const drawer = room.players.find((player) => player.id === room.game.drawerId);
   const viewer = room.players.find((player) => player.role === "good" && player.id !== drawer.id);
   const state = game.publicState(room, viewer.id);
@@ -71,7 +125,7 @@ test("hides secret role and target word from ordinary good players", () => {
 
 test("shows target word to saboteurs and constraint only to drawer", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const saboteur = room.players.find((player) => player.role === "saboteur");
   const drawer = room.players.find((player) => player.id === room.game.drawerId);
   const saboteurState = game.publicState(room, saboteur.id);
@@ -88,7 +142,7 @@ test("shows target word to saboteurs and constraint only to drawer", () => {
 
 test("enforces drawing tool limits and rejects stale round marks", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const constraint = {
     id: "test-limit",
     label: "Maximal 1 Linie",
@@ -115,12 +169,12 @@ test("enforces drawing tool limits and rejects stale round marks", () => {
 
 test("new rounds receive a new canvas identity and empty drawing", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const firstRoundId = room.game.roundId;
   room.drawing.push({ type: "line", color: "#151927", width: 4 });
 
   game.finishDrawing(room);
-  game.startRound(room);
+  startReadyRound(room);
 
   assert.notEqual(room.game.roundId, firstRoundId);
   assert.equal(room.drawing.length, 0);
@@ -128,7 +182,7 @@ test("new rounds receive a new canvas identity and empty drawing", () => {
 
 test("rejects disallowed tools and correction controls", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = {
     id: "strict-test",
     label: "Nur Linie, ohne Korrektur",
@@ -157,7 +211,7 @@ test("rejects disallowed tools and correction controls", () => {
 
 test("preserves complete long freehand strokes", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = {
     id: "pen-test",
     label: "Freihand",
@@ -184,7 +238,7 @@ test("preserves complete long freehand strokes", () => {
 
 test("creates mirrored live previews without changing the persisted drawing", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = {
     id: "live-preview",
     label: "Gespiegelt",
@@ -213,7 +267,7 @@ test("creates mirrored live previews without changing the persisted drawing", ()
 
 test("keeps normal live preview coordinates unchanged when mirror flag is absent", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = {
     id: "normal-preview",
     label: "Normal",
@@ -241,7 +295,7 @@ test("keeps normal live preview coordinates unchanged when mirror flag is absent
 
 test("preserves the live shape when tremor is active", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = { id: "shape-test", label: "Linien", tools: ["line"] };
   room.game.abilityEffects = [{
     id: "tremor",
@@ -272,7 +326,7 @@ test("preserves the live shape when tremor is active", () => {
 
 test("mirrored arcs retain the correct curvature direction", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = { tools: ["arc"], mirrorX: true };
   const input = {
     roundId: room.game.roundId, type: "arc", color: "#151927", width: 4, aspect: 1.2,
@@ -292,7 +346,7 @@ test("mirrored arcs retain the correct curvature direction", () => {
 
 test("keeps earlier freehand points fixed while tremor moves new points", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = { id: "pen-test", label: "Freihand", tools: ["pen"] };
   room.game.abilityEffects = [{
     id: "tremor",
@@ -332,7 +386,7 @@ test("keeps earlier freehand points fixed while tremor moves new points", () => 
 
 test("tremor affects freehand but leaves shapes unchanged", (t) => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = { id: "tremor-test", tools: ["pen", "line"] };
   let now = Date.now();
   const startedAt = now;
@@ -365,7 +419,7 @@ test("tremor affects freehand but leaves shapes unchanged", (t) => {
 
 test("tremor remains unused until freehand is available", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const agent = room.players.find((player) => player.role === "saboteur");
   agent.ability = "tremor";
   room.game.constraint = { tools: ["triangle", "arc"] };
@@ -380,7 +434,7 @@ test("tremor remains unused until freehand is available", () => {
 
 test("mirror ability remains unused during symmetry and can be used in a later turn", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const agent = room.players.find((player) => player.role === "saboteur");
   agent.ability = "mirror";
   room.game.constraint = { tools: ["pen", "fill"], symmetric: true };
@@ -414,7 +468,7 @@ test("test mode prevents and removes mirror while symmetry is selected", () => {
 
 test("enforces ink length and restores it when drawings are undone or cleared", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = { tools: ["pen"], inkLimit: 1 };
   const mark = {
     roundId: room.game.roundId, type: "pen", color: "#151927", width: 4,
@@ -434,7 +488,7 @@ test("enforces ink length and restores it when drawings are undone or cleared", 
 
 test("reclips cached preview points if the remaining ink changes", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = { tools: ["pen"], inkLimit: 1 };
   const state = {
     phase: room.phase, drawerId: room.game.drawerId, roundId: room.game.roundId,
@@ -454,7 +508,7 @@ test("reclips cached preview points if the remaining ink changes", () => {
 
 test("applies symmetric, dotted and thick drawing properties authoritatively", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = { tools: ["pen", "arc", "triangle"], symmetric: true, dotted: true, penWidth: 20 };
   const state = {
     phase: room.phase, drawerId: room.game.drawerId, roundId: room.game.roundId,
@@ -483,7 +537,7 @@ test("applies symmetric, dotted and thick drawing properties authoritatively", (
 test("assigns an agent separate drawing and player abilities", () => {
   const room = game.newRoom("Alice", "fox");
   game.addPlayer(room, "Bob", "frog");
-  game.startGame(room);
+  startReadyGame(room);
   const agents = room.players.filter((player) => player.role === "saboteur");
 
   assert.equal(agents.length, 1);
@@ -497,7 +551,7 @@ test("assigns an agent separate drawing and player abilities", () => {
 
 test("validates player ability targets and keeps the effect private during drawing", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const agent = room.players.find((player) => player.role === "saboteur");
   const targets = room.players.filter((player) => player.id !== agent.id && player.id !== room.game.drawerId);
   const target = targets[0];
@@ -540,7 +594,7 @@ test("validates player ability targets and keeps the effect private during drawi
 test("player abilities wait for an eligible target and renew only at the next round", () => {
   const room = game.newRoom("Alice", "fox");
   game.addPlayer(room, "Bob", "frog");
-  game.startGame(room);
+  startReadyGame(room);
   const agent = room.players.find((player) => player.role === "saboteur");
   const other = room.players.find((player) => player.id !== agent.id);
   room.game.drawerId = other.id;
@@ -551,21 +605,21 @@ test("player abilities wait for an eligible target and renew only at the next ro
   const previous = agent.playerAbility;
   game.usePlayerAbility(room, agent.id, other.id, room.game.roundId);
   assert.equal(agent.playerAbilityUsed, true);
-  game.startRound(room);
+  startReadyRound(room);
   assert.equal(agent.playerAbilityUsed, false);
   assert.notEqual(agent.playerAbility, previous);
 });
 
 test("upgrades ongoing version 2 games with a separate player ability only once", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.version = 2;
   const agent = room.players.find((player) => player.role === "saboteur");
   delete agent.playerAbility;
   delete agent.playerAbilityUsed;
   agent.abilityUsed = true;
   game.upgradeRoom(room);
-  assert.equal(room.version, 6);
+  assert.equal(room.version, 7);
   assert.ok(agent.playerAbility);
   assert.equal(agent.abilityUsed, true);
   agent.playerAbilityUsed = true;
@@ -577,7 +631,7 @@ test("upgrades ongoing version 2 games with a separate player ability only once"
 
 test("agent abilities can only be used once and may freeze the drawer", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const agent = room.players.find((player) => player.role === "saboteur");
   agent.ability = "freeze";
 
@@ -598,7 +652,7 @@ test("agent abilities can only be used once and may freeze the drawer", () => {
 
 test("drawer tunnel vision is a separate single-use drawing ability", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const agent = room.players.find((player) => player.role === "saboteur");
   agent.ability = "drawer-tunnel-vision";
   assert.equal(game.publicState(room, agent.id).myAbility.name, "Tunnelblick");
@@ -617,7 +671,7 @@ test("drawer tunnel vision is a separate single-use drawing ability", () => {
 
 test("time thief removes 20 seconds but leaves at least three seconds", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const agent = room.players.find((player) => player.role === "saboteur");
   agent.ability = "time-thief";
   const now = Date.now;
@@ -698,7 +752,7 @@ test("test mode exposes individual restrictions separately from legacy presets",
 
 test("geometry ability replaces pen with randomly distributed limited shapes and preserves fill", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = { tools: ["pen", "fill"] };
   room.settings.geometryShapeMin = 5;
   room.settings.geometryShapeMax = 5;
@@ -725,7 +779,7 @@ test("geometry ability replaces pen with randomly distributed limited shapes and
 
 test("geometry ability uses configured range and respects fill prohibition", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const agent = room.players.find((player) => player.role === "saboteur");
   room.settings.geometryShapeMin = 8;
   room.settings.geometryShapeMax = 12;
@@ -750,7 +804,7 @@ test("geometry ability uses configured range and respects fill prohibition", () 
 
 test("fill stores a transformed seed, respects restrictions and can be undone", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = { tools: ["pen", "fill"], symmetric: true, mirrorX: true };
   const fill = {
     roundId: room.game.roundId, type: "fill", color: "#ef4444", from: { x: 0.2, y: 0.4 }
@@ -771,7 +825,7 @@ test("never assigns multi-lift stroke restrictions", () => {
   const room = createReadyRoom();
   room.settings.difficulty = "hard";
   for (let index = 0; index < 30; index += 1) {
-    game.startRound(room);
+    startReadyRound(room);
     if (room.game.constraint.tools.includes("pen")) {
       const limit = room.game.constraint.limits?.pen;
       assert.ok(limit === undefined || limit === 1);
@@ -781,19 +835,19 @@ test("never assigns multi-lift stroke restrictions", () => {
 
 test("chooses distinct restrictions from the same pool for each difficulty and respects configured ranges", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const defaults = { easy: [1, 3], medium: [2, 4], hard: [3, 5] };
   for (const [difficulty, [min, max]] of Object.entries(defaults)) {
     room.settings.difficulty = difficulty;
     for (let index = 0; index < 30; index += 1) {
-      game.startRound(room);
+      startReadyRound(room);
       const selected = room.game.constraint.selected;
       assert.ok(selected.length >= min && selected.length <= max);
       assert.equal(new Set(selected.map((item) => item.id)).size, selected.length);
     }
     room.settings[`${difficulty}ConstraintMin`] = 11;
     room.settings[`${difficulty}ConstraintMax`] = 11;
-    game.startRound(room);
+    startReadyRound(room);
     const constraint = room.game.constraint;
     assert.equal(constraint.selected.length, 11);
     assert.deepEqual(constraint.tools, ["pen"]);
@@ -821,12 +875,12 @@ test("preserves individual difficulty ranges and upgrades older saved rooms", ()
   game.upgradeRoom(room);
   assert.deepEqual([room.settings.mediumConstraintMin, room.settings.mediumConstraintMax], [2, 4]);
   assert.deepEqual([room.settings.easyConstraintMin, room.settings.easyConstraintMax], [4, 6]);
-  assert.equal(room.version, 6);
+  assert.equal(room.version, 7);
 });
 
 test("announces the selected character for sit-outs but not for tied votes", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.settings.eliminationMode = "sitout";
   room.phase = "voting";
   const [a, b, c, d] = room.players;
@@ -854,7 +908,7 @@ test("announces the selected character for sit-outs but not for tied votes", () 
 
 test("publishes each vote immediately and ends only after all active players vote", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.phase = "voting";
   room.game.deadline = Date.now() + 60_000;
   const [a, b, c, d] = room.players;
@@ -883,7 +937,7 @@ test("skip wins a tie for the highest total, while a player wins with more votes
     [["skip", "a", "b", "c"], "skipped"]
   ]) {
     const room = createReadyRoom();
-    game.startGame(room);
+    startReadyGame(room);
     room.phase = "voting";
     room.game.deadline = Date.now() + 60_000;
     const [a, b, c, d] = room.players;
@@ -896,7 +950,7 @@ test("skip wins a tie for the highest total, while a player wins with more votes
 
 test("expires voting at 60 seconds, rejects late votes and preserves submitted votes", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.phase = "turnReveal";
   room.game.cycleIndex = room.game.cyclePlayerIds.length;
   const now = Date.now;
@@ -921,7 +975,7 @@ test("expires voting at 60 seconds, rejects late votes and preserves submitted v
 
 test("keeps a solo voting phase open for a skip vote and handles a timeout without votes", () => {
   const room = game.newRoom("Solo", "fox");
-  game.startGame(room);
+  startReadyGame(room);
   room.phase = "turnReveal";
   room.game.cycleIndex = room.game.cyclePlayerIds.length;
   room.game.deadline = Date.now() - 1;
@@ -935,7 +989,7 @@ test("keeps a solo voting phase open for a skip vote and handles a timeout witho
 
 test("finishes voting when an unvoted player leaves and remaining voters have voted", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const [a, b, c, d] = room.players;
   room.players.forEach((player) => { player.role = "good"; });
   c.role = "saboteur";
@@ -950,21 +1004,21 @@ test("finishes voting when an unvoted player leaves and remaining voters have vo
 
 test("upgrades an ongoing old vote to a 60-second deadline without losing votes", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.version = 5;
   room.phase = "voting";
   room.game.voteStartedAt = 100_000;
   room.game.deadline = 190_000;
   room.game.votes = { [room.players[0].id]: room.players[1].id };
   game.upgradeRoom(room);
-  assert.equal(room.version, 6);
+  assert.equal(room.version, 7);
   assert.equal(room.game.deadline, 160_000);
   assert.equal(room.game.votes[room.players[0].id], room.players[1].id);
 });
 
 test("records the vote result and reveals game roles at game over", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   while (room.phase === "drawing") {
     answerTurn(room, "falsch");
     finishReveal(room);
@@ -990,7 +1044,7 @@ test("records the vote result and reveals game roles at game over", () => {
 
 test("waits for every active player to finish a drawing before voting", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const drawings = new Set();
   while (room.phase === "drawing") {
     drawings.add(room.game.drawerId);
@@ -1007,7 +1061,7 @@ test("waits for every active player to finish a drawing before voting", () => {
 
 test("keeps individual answers private until everyone has answered, then scores only unanimous correct answers", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const [first, second, third] = room.players.filter((player) => player.id !== room.game.drawerId);
   const roundId = room.game.roundId;
   const word = room.game.word;
@@ -1044,7 +1098,7 @@ test("immediately ends the game at the target, with all final answers revealed",
   const room = createReadyRoom();
   room.settings.targetScore = 1;
   room.settings.targetScoreCustom = true;
-  game.startGame(room);
+  startReadyGame(room);
   answerTurn(room, room.game.word);
   assert.equal(room.phase, "gameover");
   assert.equal(room.game.lastResult.winner, "good");
@@ -1055,7 +1109,7 @@ test("immediately ends the game at the target, with all final answers revealed",
 
 test("waits during drawing for disconnected players and resumes their saved answers", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const guesser = room.players.find((player) => player.id !== room.game.drawerId);
   guesser.connected = false;
   for (const player of room.players.filter((player) => player.id !== room.game.drawerId && player.id !== guesser.id)) {
@@ -1069,7 +1123,7 @@ test("waits during drawing for disconnected players and resumes their saved answ
 
 test("ends at the drawing deadline, rejecting late answers and marking missing answers incorrect", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const [first, second] = room.players.filter((player) => player.id !== room.game.drawerId);
   game.submitGuess(room, first.id, room.game.word, room.game.roundId);
   room.game.deadline = Date.now() - 1;
@@ -1085,7 +1139,7 @@ test("ends at the drawing deadline, rejecting late answers and marking missing a
 
 test("does not commit an unfinished preview that exceeds the current stroke limit or ink supply", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.constraint = { tools: ["pen"], limits: { pen: 1 }, inkLimit: 1 };
   const preview = { type: "pen", color: "#151927", width: 4, roundId: room.game.roundId,
     points: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.1 }], inkLength: 0.4 };
@@ -1098,7 +1152,7 @@ test("does not commit an unfinished preview that exceeds the current stroke limi
 
 test("resumes legacy guessing with existing answers and a new drawing deadline", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const [first, second] = room.players.filter((player) => player.id !== room.game.drawerId);
   room.version = 3;
   room.phase = "guessing";
@@ -1114,7 +1168,7 @@ test("resumes legacy guessing with existing answers and a new drawing deadline",
 
 test("finishes waiting when an unanswered player explicitly leaves", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const active = room.players.filter((player) => player.id !== room.game.drawerId);
   room.players.forEach((player) => { player.role = "good"; });
   room.players.find((player) => player.id === room.game.drawerId).role = "saboteur";
@@ -1128,7 +1182,7 @@ test("finishes waiting when an unanswered player explicitly leaves", () => {
 
 test("upgrades persisted legacy rooms without double scoring", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.version = 1;
   room.settings.revealTiming = "end";
   room.game.cycleResults = [{ drawerId: room.game.drawerId, roundId: "old", word: "Hund", guess: "Hund", correct: true }];
@@ -1152,7 +1206,7 @@ test("upgrades persisted legacy rooms without double scoring", () => {
 
 test("agent ability remains consumed during the next draw and renews after voting", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const agent = room.players.find((player) => player.role === "saboteur");
   agent.ability = "heavy-ink";
   game.useAgentAbility(room, agent.id);
@@ -1177,14 +1231,14 @@ test("agent ability remains consumed during the next draw and renews after votin
   game.castVote(room, voters[2].id, voters[3].id);
   game.castVote(room, voters[3].id, voters[2].id);
   game.resolveVoting(room);
-  if (room.phase === "result") game.startRound(room);
+  if (room.phase === "result") startReadyRound(room);
   assert.equal(agent.abilityUsed, false);
   assert.notEqual(agent.ability, previousAbility);
 });
 
 test("freeze blocks only one second out of every five", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   room.game.abilityEffects = [{
     id: "freeze",
     startedAt: 10_000,
@@ -1234,12 +1288,12 @@ test("constrains lobby settings to supported values", () => {
 
 test("scales the automatic target score with lobby size", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   assert.equal(game.publicState(room, room.players[0].id).targetScore, 4);
 
   game.resetToLobby(room);
   for (let index = 0; index < 4; index += 1) game.addPlayer(room, `Extra ${index}`, "fox");
-  game.startGame(room);
+  startReadyGame(room);
   assert.equal(game.publicState(room, room.players[0].id).targetScore, 6);
 });
 
@@ -1255,7 +1309,7 @@ test("lets lobby players leave and transfers host ownership", () => {
 
 test("allows leaving an active game and transfers host ownership", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const nextHost = room.players[1].id;
   game.leaveRoom(room, room.hostId);
 
@@ -1265,7 +1319,7 @@ test("allows leaving an active game and transfers host ownership", () => {
 
 test("keeps the target score fixed and score visible during play", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   assert.equal(room.settings.targetScore, 4);
   room.players[3].alive = false;
 
@@ -1289,7 +1343,7 @@ test("allows the host to configure a custom target score", () => {
 
 test("supports a single-player test round", () => {
   const room = game.newRoom("Solo", "fox");
-  game.startGame(room);
+  startReadyGame(room);
   const player = room.players[0];
 
   assert.equal(player.role, "good");
@@ -1302,7 +1356,7 @@ test("supports a single-player test round", () => {
 
 test("lets disconnected players resume with their original name", () => {
   const room = createReadyRoom();
-  game.startGame(room);
+  startReadyGame(room);
   const player = room.players[1];
   player.connected = false;
 

@@ -277,9 +277,7 @@ function renderSettings(room) {
     </details>
     <label class="setting-row">Formen mindestens<input type="number" name="geometryShapeMin" min="1" max="50" value="${s.geometryShapeMin ?? 5}" ${!isHost ? "disabled" : ""}><small>Untergrenze der Agentenfähigkeit Formenchaos.</small></label>
     <label class="setting-row">Formen höchstens<input type="number" name="geometryShapeMax" min="1" max="50" value="${s.geometryShapeMax ?? 12}" ${!isHost ? "disabled" : ""}><small>Obergrenze der zufällig verteilten Formen.</small></label>
-    <label class="setting-row">Wort-Paket<select name="wordPack" ${!isHost ? "disabled" : ""}>${room.wordPacks.map(pack => `<option value="${pack.id}" ${s.wordPack === pack.id ? "selected" : ""}>${pack.label}</option>`).join("")}</select></label>
-    <label class="setting-row ${s.wordPack === "gemini" ? "" : "hidden"}">Wunschthema<input name="wordTopic" maxlength="100" value="${escapeHtml(s.wordTopic || "")}" placeholder="z. B. Videospiele" ${!isHost ? "disabled" : ""}><small>Leer lassen für verschiedene Themen. Das Thema wird an Google Gemini gesendet.</small></label>
-    <label class="setting-row custom-words ${["custom", "mix"].includes(s.wordPack) ? "" : "hidden"}">Eigene Wörter<textarea name="customWords" rows="4" placeholder="Ein Begriff pro Zeile oder mit Kommas getrennt" ${!isHost ? "disabled" : ""}>${escapeHtml(s.customWords)}</textarea></label>
+    <label class="setting-row">Wunschthema<input name="wordTopic" maxlength="100" value="${escapeHtml(s.wordTopic || "")}" placeholder="z. B. Videospiele" ${!isHost ? "disabled" : ""}><small>Leer lassen für verschiedene Themen. Das Thema wird an Google Gemini gesendet.</small></label>
     <label class="setting-row score-target">Benötigte Punkte<input type="number" name="targetScore" min="1" max="20" value="${room.targetScore}" ${!isHost ? "disabled" : ""}><small>Empfehlung für ${room.players.length} Spieler: ${room.recommendedTargetScore} Punkte. Alle Antworten richtig = 1 Punkt.</small></label>
     <details class="advanced-settings" ${s.eliminationMode !== "classic" || s.winMode === "rounds" ? "open" : ""}>
       <summary>Weitere Regeln <span>⌄</span></summary>
