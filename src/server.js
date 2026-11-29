@@ -156,7 +156,10 @@ function scheduleWordGeneration(room) {
     let word;
     let generationError;
     try {
-      word = await generateWord({ topic: room.settings.wordTopic || "", usedWords: room.game.usedWords });
+      word = await generateWord({
+        topic: room.settings.wordTopic || "",
+        usedWords: [...new Set([...(room.recentWords || []), ...room.game.usedWords])]
+      });
     } catch (error) {
       generationError = error.message;
       console.error(`Wortgenerierung in Lobby ${room.code}: ${generationError}`);

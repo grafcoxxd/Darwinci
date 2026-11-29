@@ -1,4 +1,5 @@
 const crypto = require("node:crypto");
+const { wordKey } = require("./words");
 
 const CHARACTERS = [
   { id: "fox", icon: "🦊", label: "Fuchs", color: "#ef8354" },
@@ -190,6 +191,7 @@ function newRoom(hostName, character) {
     phase: "lobby",
     round: 0,
     score: 0,
+    recentWords: [],
     players: [newPlayer(hostId, hostName, character)],
     settings: { ...DEFAULT_SETTINGS },
     game: {
@@ -468,6 +470,7 @@ function completeWordGeneration(room, requestId, word) {
   if (room.phase !== "generating" || room.game.wordGeneration?.requestId !== requestId || room.game.wordGeneration.error) return false;
   room.game.word = word;
   room.game.usedWords.push(word);
+  room.recentWords = [...(room.recentWords || []), word].slice(-100);
   room.game.wordGeneration = null;
   room.phase = "drawing";
   room.game.deadline = drawingDeadline(room);
@@ -515,12 +518,14 @@ function finishDrawing(room, beforeDrawingEnd) {
   if (beforeDrawingEnd) beforeDrawingEnd(room);
   const eligible = guessers(room);
   const guesses = room.game.guesses || {};
+  const targetKey = wordKey(room.game.word);
   const answers = eligible.map((player) => ({
     playerId: player.id,
     name: player.name,
     guess: Object.hasOwn(guesses, player.id) ? guesses[player.id] : "Keine Antwort",
     correct: Object.hasOwn(guesses, player.id) &&
-      guesses[player.id].localeCompare(room.game.word, "de", { sensitivity: "base" }) === 0
+      (targetKey ? wordKey(guesses[player.id]) === targetKey :
+        guesses[player.id].localeCompare(room.game.word, "de", { sensitivity: "base" }) === 0)
   }));
   const result = {
     round: room.round,

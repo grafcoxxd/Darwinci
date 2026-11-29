@@ -58,6 +58,21 @@ test("Gemini waits without a timer, ignores stale results and starts the clock a
   assert.equal(game.completeWordGeneration(room, requestId, "Anderes Wort"), false);
 });
 
+test("recognizes spelling variants and keeps recent words for the next game in the same lobby", () => {
+  const room = createReadyRoom();
+  game.startGame(room);
+  game.completeWordGeneration(room, room.game.wordGeneration.requestId, "Pacman");
+  answerTurn(room, "Pac-Man");
+  assert.equal(room.score, 1);
+  game.resetToLobby(room);
+  game.startGame(room);
+  assert.deepEqual(room.recentWords, ["Pacman"]);
+  assert.deepEqual(room.game.usedWords, []);
+  game.completeWordGeneration(room, room.game.wordGeneration.requestId, "Straße");
+  answerTurn(room, "Strasse");
+  assert.equal(room.score, 1);
+});
+
 test("Gemini retry and a leaving drawer cannot apply an old word to a later turn", () => {
   const room = createReadyRoom();
   game.startGame(room);

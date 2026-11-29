@@ -134,9 +134,12 @@ test("four clients answer during drawing and complete a voting round", async () 
     players[drawerIndex].socket.on("error:message", (message) => { throw new Error(message); });
 
     let currentDrawings = drawing;
+    const generatedWords = new Set();
     for (let turn = 0; turn < players.length; turn += 1) {
       const currentDrawerIndex = players.findIndex((player) => player.playerId === currentDrawings[0].drawerId);
       const currentDrawing = currentDrawings[currentDrawerIndex];
+      assert.equal(generatedWords.has(currentDrawing.word), false);
+      generatedWords.add(currentDrawing.word);
       if (turn === 0) {
         assert.ok(afterAbility[targetIndex].activeAbilityEffects.some((effect) => effect.id === agentState.myPlayerAbility.id));
         const previewReceived = new Promise((resolve) => players[drawerIndex].socket.once("drawing:preview", resolve));

@@ -62,6 +62,8 @@ Der Blueprint strebt nach erfolgreichem Deployment die URL `https://darwinci.onr
 
 Die Begriffe werden für jeden Zeichenzug von Gemini erzeugt. In der Lobby kann optional ein Wunschthema eingetragen werden; ohne Thema werden verschiedene Themen verwendet. Das Thema und bereits generierte Begriffe werden an Google gesendet; im kostenlosen Gemini-Tarif kann Google diese Daten zur Produktverbesserung verwenden. Bei Fehlern oder ausgeschöpftem Limit kann der Host die Generierung erneut versuchen. Für ein normales Spiel ist ein Gemini-Schlüssel erforderlich; der Zeichen-Testmodus benötigt keinen.
 
+Gemini schlägt mehrere konkrete, kurze und zeichnbare Begriffe ohne Sonderzeichen vor; daraus wird zufällig ein neuer Begriff ausgewählt. Schreibvarianten bereits verwendeter Wörter werden ausgeschlossen. Die letzten 100 Begriffe bleiben auch beim Neustart eines Spiels in derselben Lobby gespeichert. Die KI kann trotz dieser Vorgaben ungeeignete oder nicht zum Thema passende Begriffe liefern; Wiederholungen zwischen unterschiedlichen Lobbys sind nicht ausgeschlossen.
+
 ## Hinweis zu Sicherheitsgrenzen
 
 Der Spielerzugriff basiert auf einem zufälligen, lokal gespeicherten Sitzungstoken. Für ein öffentliches Turnier oder große fremde Gruppen sollten zusätzlich Ratenbegrenzung, CAPTCHA, Benutzerkonten und regelmäßige Lobby-Bereinigung ergänzt werden.
