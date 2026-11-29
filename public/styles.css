@@ -427,7 +427,7 @@ legend span { color: var(--line); text-transform: uppercase; letter-spacing: .1e
 .tunnel-mask, .flicker-mask { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .tunnel-mask { background: radial-gradient(circle var(--tunnel-radius) at var(--tunnel-x) var(--tunnel-y), transparent 0 70%, #151927 100%); }
 .flicker-mask { background: white; animation: vision-flicker 5s steps(1, end) infinite; }
-@keyframes vision-flicker { 0% { opacity: 1; } 99.8% { opacity: 0; } }
+@keyframes vision-flicker { 0% { opacity: 1; } 99% { opacity: 0; } }
 
 .handicap-list { display: grid; margin-top: 16px; padding-top: 15px; border-top: 1px solid #ffffff1c; border-radius: 11px; overflow: hidden; border: 1px solid #ffffff12; }
 .handicap-zone { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-height: 54px; padding: 8px; background: #1117207a; }
