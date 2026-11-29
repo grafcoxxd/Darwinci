@@ -26,6 +26,9 @@ test("sends drawing rules and topic, then filters invalid or repeated spelling v
   for (const required of ["Videospiele", "Pac-Man", "Gegenstände", "Tiere", "Orte", "Berufe", "Handlungen", "abstrakten", "Sonderzeichen", "höchstens drei Wörtern", "familienfreundliche"]) {
     assert.ok(prompt.includes(required), `Regel fehlt: ${required}`);
   }
+  assert.match(prompt, /Alle Begriffe müssen auf Deutsch sein/);
+  assert.match(prompt, /keine englischen oder anderssprachigen Wörter/);
+  assert.match(prompt, /gibt es keine gebräuchliche deutsche Bezeichnung, wähle einen anderen Begriff/);
   assert.equal(body.generationConfig.responseSchema.properties.words.type, "ARRAY");
   assert.doesNotMatch(request.url, /test-key/);
 });

@@ -195,6 +195,10 @@ function requireHost(room, playerId) {
 }
 
 io.on("connection", (socket) => {
+  socket.on("time:sync", (done) => {
+    if (typeof done === "function") done(Date.now());
+  });
+
   socket.on("session:join", async ({ code, playerId } = {}, done) => {
     try {
       const normalizedCode = roomCode(code);

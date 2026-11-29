@@ -11,6 +11,9 @@ async function generateWord({ topic, usedWords }, { apiKey = process.env.GEMINI_
   const category = topic ? null : CATEGORIES[randomInt(CATEGORIES.length)];
   const prompt = [
     "Erzeuge zwölf verschiedene Begriffe für ein deutsches Zeichenspiel.",
+    "Alle Begriffe müssen auf Deutsch sein. Verwende keine englischen oder anderssprachigen Wörter.",
+    "Übersetze fremdsprachige Begriffe ins Deutsche; gibt es keine gebräuchliche deutsche Bezeichnung, wähle einen anderen Begriff.",
+    "Auch bei einem fremdsprachigen Thema sind nur deutsche Begriffe oder gebräuchliche deutsche Namen erlaubt.",
     "Nur konkrete, bildlich darstellbare Gegenstände, Tiere, Orte, Berufe, Handlungen oder bekannte Figuren.",
     "Keine abstrakten Begriffe, Gefühle, Zustände, Erklärungen oder vollständigen Sätze.",
     "Jeder Begriff besteht aus höchstens drei Wörtern und höchstens 40 Zeichen.",

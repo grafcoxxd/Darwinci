@@ -6,6 +6,8 @@ const session = {
   character: localStorage.getItem("ss_character") || "fox",
   socket: null,
   room: null,
+  serverClock: null,
+  clockSyncPending: false,
   color: "#151927",
   width: 4,
   tool: "pen",
@@ -83,6 +85,33 @@ function toast(message) {
   toast.timeout = setTimeout(() => element.classList.add("hidden"), 4500);
 }
 
+function serverNow() {
+  return session.serverClock
+    ? session.serverClock.time + performance.now() - session.serverClock.receivedAt
+    : Date.now();
+}
+
+function syncServerClock() {
+  const socket = session.socket;
+  if (!socket?.connected || session.clockSyncPending) return;
+  session.clockSyncPending = true;
+  const socketId = socket.id;
+  const sentAt = performance.now();
+  socket.timeout(5000).emit("time:sync", (error, time) => {
+    if (session.socket !== socket || socket.id !== socketId) return;
+    session.clockSyncPending = false;
+    if (error || !Number.isFinite(time)) {
+      console.warn("Serverzeit konnte nicht synchronisiert werden.", error || time);
+      if (!session.serverClock) toast("Serverzeit konnte nicht synchronisiert werden. Erneuter Versuch läuft.");
+      return;
+    }
+    const receivedAt = performance.now();
+    const firstSync = !session.serverClock;
+    session.serverClock = { time: time + (receivedAt - sentAt) / 2, receivedAt };
+    if (firstSync && session.room && !session.drawing) renderGame();
+  });
+}
+
 function connect() {
   if (!window.io) {
     toast("Der Echtzeit-Client konnte nicht geladen werden. Bitte neu laden.");
@@ -90,6 +119,8 @@ function connect() {
   }
   session.socket = io({ reconnection: true, reconnectionDelayMax: 5000 });
   session.socket.on("connect", () => {
+    session.clockSyncPending = false;
+    syncServerClock();
     session.socket.emit("session:join", { code: session.code, playerId: session.playerId }, (result) => {
       if (result?.error) leaveSession();
     });
@@ -165,6 +196,8 @@ function leaveSession() {
   session.code = "";
   session.playerId = "";
   session.room = null;
+  session.serverClock = null;
+  session.clockSyncPending = false;
   sessionStorage.removeItem("ss_code");
   sessionStorage.removeItem("ss_player");
   if (session.socket) session.socket.disconnect();
@@ -231,8 +264,8 @@ async function enterTestMode() {
 }
 
 function formatTime(deadline) {
-  if (!deadline) return "–:––";
-  const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  if (!deadline || !session.serverClock) return "–:––";
+  const remaining = Math.max(0, Math.ceil((deadline - serverNow()) / 1000));
   return `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
 }
 
@@ -410,7 +443,7 @@ function visionEffects(room) {
 
 function visionOverlay(room) {
   const effects = visionEffects(room);
-  const delay = (effect) => effect ? Math.max(0, Date.now() - effect.startedAt) : 0;
+  const delay = (effect) => effect ? Math.max(0, serverNow() - effect.startedAt) : 0;
   return `<div class="canvas-fog ${effects.fog ? "active" : ""}"${effects.fog ? ` style="animation-delay: -${delay(effects.fog)}ms"` : ""}></div>
     ${effects.tunnel ? `<div class="tunnel-mask" style="--tunnel-x:${session.tunnelPosition.x}%;--tunnel-y:${session.tunnelPosition.y}%;--tunnel-radius:${effects.tunnelRadius}px" aria-hidden="true"></div>` : ""}
     ${effects.flicker ? `<div class="flicker-mask" style="animation-delay: -${delay(effects.flicker)}ms" aria-hidden="true"></div>` : ""}`;
@@ -540,7 +573,7 @@ function voteMarkers(room, votes, targetId) {
 function voteBoard(room, votes, interactive) {
   const me = room.players.find((player) => player.id === room.me);
   const canVote = interactive && me?.alive && !me.sittingOut && !room.hasVoted &&
-    (room.deadline === null || room.deadline > Date.now());
+    (room.deadline === null || (session.serverClock && room.deadline > serverNow()));
   const choice = votes?.[room.me];
   return `<div class="vote-grid">${room.players.map((player) => {
     const unavailable = !player.alive || player.sittingOut;
@@ -587,7 +620,7 @@ function resultView(room) {
     <p class="result-copy">${!result.ejectedName ? "Niemand wurde entfernt." : room.settings.eliminationMode === "sitout" ? "Dieser Spieler setzt die nächste Runde aus." : "Ist damit ein Agent enttarnt?"}</p>
     ${voteSummary(room)}
     ${result.cycleResults?.length ? `<div class="cycle-results">${result.cycleResults.map((item, index) => `<div><span>Zug ${index + 1}</span><strong>${escapeHtml(item.word)}</strong><b class="${item.correct ? "success-text" : "danger-text"}">${item.correct ? "✓" : "×"}</b></div>`).join("")}</div>` : ""}
-    ${room.hostId === room.me ? `<button id="next-round" class="primary" ${result.ejectionAnnounceUntil > Date.now() ? "disabled" : ""}>Nächste Runde <span>→</span></button>` : '<p class="hint">Der Host startet die nächste Runde.</p>'}
+    ${room.hostId === room.me ? `<button id="next-round" class="primary" ${result.ejectionAnnounceUntil > serverNow() ? "disabled" : ""}>Nächste Runde <span>→</span></button>` : '<p class="hint">Der Host startet die nächste Runde.</p>'}
   </div></section><aside class="sidebar panel"><h3>Deine Information</h3>${rolePanel(room)}<p class="hint">Gesamtpunktzahl: <strong>${room.score}</strong></p></aside>`;
 }
 
@@ -600,7 +633,7 @@ function gameoverView(room) {
     <p class="result-copy">Nach ${room.round} Runden und ${room.score} von ${room.targetScore} Punkten stehen die geheimen Rollen fest.</p>
     ${voteSummary(room)}
     ${room.pendingReveal.map(item => `<div class="final-reveal"><h3>Runde ${item.round}: ${escapeHtml(item.word)} <span class="${item.correct ? "success-text" : "danger-text"}">${item.correct ? "✓ 1 Punkt" : "✕ 0 Punkte"}</span></h3>${answerList(item)}</div>`).join("")}
-    ${room.hostId === room.me ? `<button id="reset-game" class="primary" ${result.ejectionAnnounceUntil > Date.now() ? "disabled" : ""}>Zurück in die Lobby <span>→</span></button>` : '<p class="hint">Der Host öffnet gleich die Lobby.</p>'}
+    ${room.hostId === room.me ? `<button id="reset-game" class="primary" ${result.ejectionAnnounceUntil > serverNow() ? "disabled" : ""}>Zurück in die Lobby <span>→</span></button>` : '<p class="hint">Der Host öffnet gleich die Lobby.</p>'}
   </div></section><aside class="sidebar panel"><h3>Rollen enthüllt</h3>${renderPlayerList(room)}</aside>`;
 }
 
@@ -622,7 +655,7 @@ function renderGame() {
   $(".brand").classList.add("hidden");
   const revealRole = !room.testMode && room.phase === "drawing" && !sessionStorage.getItem(`ss_role_${room.code}`);
   const ejection = ["result", "gameover"].includes(room.phase) && room.lastResult?.ejectedName &&
-    room.lastResult.ejectedCharacter && room.lastResult.ejectionAnnounceUntil > Date.now() ? room.lastResult : null;
+    room.lastResult.ejectedCharacter && room.lastResult.ejectionAnnounceUntil > serverNow() ? room.lastResult : null;
   const roleBadge = room.phase === "lobby" ? "" : `<div class="role-badge ${room.myRole === "saboteur" ? "saboteur" : "good"}"><span>${room.myRole === "saboteur" ? "🕶" : "✦"}</span><div><small>DEINE ROLLE</small><strong>${room.myRole === "saboteur" ? "Agent" : "Crew"}</strong></div></div>`;
   $("#game").innerHTML = `<div class="game-shell phase-${room.phase} ${room.testMode ? "test-mode" : ""}">
     <header class="game-header panel"><div class="game-brand"><span class="brand-mark">✦</span><div><strong>Darwinci</strong>${room.testMode ? '<span class="inline-code">TESTMODUS</span>' : `<button data-copy-code class="inline-code">LOBBY ${room.code}</button>`}</div></div>
@@ -648,7 +681,7 @@ function renderGame() {
       overlay.remove();
       const button = $("#next-round") || $("#reset-game");
       if (button) button.disabled = false;
-    }, Math.max(0, ejection.ejectionAnnounceUntil - Date.now()));
+    }, Math.max(0, ejection.ejectionAnnounceUntil - serverNow()));
   }
   if (room.phase === "drawing") setupCanvas();
   else {
@@ -1060,12 +1093,12 @@ function updateInkIndicator() {
 function isFreezeActive() {
   return Boolean(session.room?.activeAbilityEffects?.some((effect) =>
     effect.id === "freeze" && effectIsActive(effect) &&
-    (Date.now() - effect.startedAt) % 5000 < 1000
+    (serverNow() - effect.startedAt) % 5000 < 1000
   ));
 }
 
 function effectIsActive(effect) {
-  return effect.expiresAt === null || effect.expiresAt > Date.now();
+  return effect.expiresAt === null || effect.expiresAt > serverNow();
 }
 
 function appendPenPoint(points, point) {
@@ -1195,6 +1228,9 @@ window.addEventListener("resize", () => {
   resizeCanvas();
   redraw();
 });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) syncServerClock();
+});
 setInterval(() => {
   if (session.room) {
     const timer = $("#phase-timer");
@@ -1205,6 +1241,7 @@ setInterval(() => {
     updateCanvasEffects();
   }
 }, 250);
+setInterval(syncServerClock, 10000);
 
 function updateCanvasEffects() {
   if (!session.canvas || session.room?.phase !== "drawing") return;

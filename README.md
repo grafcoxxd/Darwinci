@@ -19,6 +19,7 @@ Ein browserbasiertes Gesellschaftsspiel für Zeichen-, Deduktions- und Hidden-Ro
 - Persistierte Spieler-Sitzung und automatischer Wiederbeitritt
 - Host-konfigurierbare Rollenanzahl, Zeichenzeit, Einschränkungen, Wörter und Siegbedingung
 - Live-Zeichenfläche mit synchronisierten Strichen
+- Countdown-Anzeigen anhand einer regelmäßig synchronisierten Serverzeit, unabhängig von der Geräteuhr
 - Einzelspieler-Testmodus auf der Startseite ohne Zeitlimit: Werkzeuge, echte Einschränkungen und Agentenfähigkeiten live ausprobieren
 - Zeichenwerkzeuge für Freihand und Füllen; die Agentenfähigkeit Formenchaos ersetzt den Stift vorübergehend durch Linien, Ellipsen, Rechtecke, Dreiecke und Bögen
 - Serverseitig erzwungene Einschränkungen wie Werkzeugkontingente, begrenzte Tinte, gepunktete Linien, dicke Pinsel und symmetrisches Zeichnen
@@ -62,7 +63,7 @@ Der Blueprint strebt nach erfolgreichem Deployment die URL `https://darwinci.onr
 
 Die Begriffe werden für jeden Zeichenzug von Gemini erzeugt. In der Lobby kann optional ein Wunschthema eingetragen werden; ohne Thema werden verschiedene Themen verwendet. Das Thema und bereits generierte Begriffe werden an Google gesendet; im kostenlosen Gemini-Tarif kann Google diese Daten zur Produktverbesserung verwenden. Bei Fehlern oder ausgeschöpftem Limit kann der Host die Generierung erneut versuchen. Für ein normales Spiel ist ein Gemini-Schlüssel erforderlich; der Zeichen-Testmodus benötigt keinen.
 
-Gemini schlägt mehrere konkrete, kurze und zeichnbare Begriffe ohne Sonderzeichen vor; daraus wird zufällig ein neuer Begriff ausgewählt. Schreibvarianten bereits verwendeter Wörter werden ausgeschlossen. Die letzten 100 Begriffe bleiben auch beim Neustart eines Spiels in derselben Lobby gespeichert. Die KI kann trotz dieser Vorgaben ungeeignete oder nicht zum Thema passende Begriffe liefern; Wiederholungen zwischen unterschiedlichen Lobbys sind nicht ausgeschlossen.
+Gemini soll ausschließlich deutsche, konkrete, kurze und zeichnbare Begriffe ohne Sonderzeichen vorschlagen; daraus wird zufällig ein neuer Begriff ausgewählt. Schreibvarianten bereits verwendeter Wörter werden ausgeschlossen. Die letzten 100 Begriffe bleiben auch beim Neustart eines Spiels in derselben Lobby gespeichert. Die KI kann trotz dieser Vorgaben fremdsprachige, ungeeignete oder nicht zum Thema passende Begriffe liefern; Wiederholungen zwischen unterschiedlichen Lobbys sind nicht ausgeschlossen.
 
 ## Hinweis zu Sicherheitsgrenzen
 

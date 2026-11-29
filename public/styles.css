@@ -303,6 +303,7 @@ legend span { color: var(--line); text-transform: uppercase; letter-spacing: .1e
 .vote-entry { min-width: 0; }
 .vote-player { width: 100%; min-width: 0; min-height: 82px; border-radius: 14px; padding: 13px; }
 .vote-player .avatar { width: 46px; height: 46px; font-size: 27px; }
+.vote-player .character-icon { width: 100%; height: 100%; }
 .vote-player strong { display: block; overflow-wrap: anywhere; }
 .vote-player span { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
 .vote-player:hover:not(:disabled), .vote-player.chosen, .vote-skip.chosen { background: #282217; border-color: var(--accent); box-shadow: 0 8px 20px #0003; }
@@ -310,6 +311,7 @@ legend span { color: var(--line); text-transform: uppercase; letter-spacing: .1e
 .vote-player.ineligible { opacity: .48; }
 .vote-markers { min-height: 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 2px; }
 .vote-marker { display: inline-grid; place-items: center; width: 25px; height: 25px; border-radius: 7px; font-size: 17px; line-height: 1; }
+.vote-marker .character-icon { width: 100%; height: 100%; }
 .vote-skip-entry { max-width: 240px; margin: 14px auto 0; }
 .vote-skip { width: 100%; min-height: 46px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: #111721; font-weight: 800; }
 .vote-skip:hover:not(:disabled) { border-color: var(--accent); background: #282217; }

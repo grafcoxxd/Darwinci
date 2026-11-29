@@ -84,6 +84,14 @@ test("four clients answer during drawing and complete a voting round", async () 
       players.push(await connectPlayer(host.code, identity.playerId));
     }
     assert.equal(players[0].state.players.length, 4);
+    players[0].socket.emit("time:sync", "invalid");
+    for (const player of players) {
+      const before = Date.now();
+      const serverTime = await new Promise((resolve, reject) => {
+        player.socket.timeout(3000).emit("time:sync", (error, value) => error ? reject(error) : resolve(value));
+      });
+      assert.ok(serverTime >= before && serverTime <= Date.now());
+    }
 
     const drawingStates = players.map((player) => waitForState(player.socket, (state) => state.phase === "drawing"));
     players[0].socket.emit("game:start");
